@@ -52,10 +52,10 @@
     "pinia": "^3.0.0",
     "v-money3": "^3.24.1",
     "v-tooltip": "^4.0.0-beta.17",
-    "vite": "8.0.5",
+    "vite": "8.4.1",
     "vue": "^3.5.44",
     "vue-flatpickr-component": "^12.0.0",
-    "vue-i18n": "^11.4.18",
+    "vue-i18n": "^11.4.25",
     "vue-router": "^5.0.0",
     "vuedraggable": "^4.1.0"
   }
