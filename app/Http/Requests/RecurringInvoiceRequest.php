@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\RecurringInvoice;
+use App\Rules\BelongsToCompany;
 use App\Support\DocumentTotals;
 use App\Support\MoneyConversion;
 use Illuminate\Foundation\Http\FormRequest;
@@ -36,6 +37,7 @@ class RecurringInvoiceRequest extends FormRequest
             ],
             'customer_id' => [
                 'required',
+                new BelongsToCompany('customers', $this->header('company')),
             ],
             'exchange_rate' => [
                 'nullable',
@@ -78,6 +80,11 @@ class RecurringInvoiceRequest extends FormRequest
             'limit_date' => [
                 'required_if:limit_by,DATE',
             ],
+            'items.*.item_id' => ['nullable', new BelongsToCompany('items', $this->header('company'))],
+            'items.*.taxes' => ['sometimes', 'array'],
+            'items.*.taxes.*.tax_type_id' => ['nullable', new BelongsToCompany('tax_types', $this->header('company'))],
+            'taxes' => ['sometimes', 'array'],
+            'taxes.*.tax_type_id' => ['nullable', new BelongsToCompany('tax_types', $this->header('company'))],
             'items' => [
                 'required',
             ],
@@ -106,7 +113,15 @@ class RecurringInvoiceRequest extends FormRequest
         $exchange_rate = $company_currency != $current_currency ? $this->exchange_rate : 1;
         $currency = Customer::find($this->customer_id)->currency_id;
 
-        $nextInvoiceAt = RecurringInvoice::getNextInvoiceDate($this->frequency, $this->starts_at);
+        // Counted like every later run: from now, or from the start date while
+        // that is still ahead, in the company's time zone. Counting from the
+        // start date put an edited schedule's next run back in the past, and
+        // recurring-invoices:generate bills any run that is in the past.
+        $nextInvoiceAt = RecurringInvoice::getNextInvoiceDate(
+            $this->frequency,
+            RecurringInvoice::runCountsFrom($this->starts_at),
+            CompanySetting::getSetting('time_zone', $this->header('company')) ?: null
+        );
 
         $tax_per_item = CompanySetting::getSetting('tax_per_item', $this->header('company')) ?? 'NO ';
         $discount_per_item = CompanySetting::getSetting('discount_per_item', $this->header('company')) ?? 'NO';
